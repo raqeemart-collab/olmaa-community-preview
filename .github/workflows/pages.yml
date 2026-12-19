@@ -21,12 +21,11 @@ jobs:
       - name: Check Firebase client module
         run: node --check js/firebase-live.js
       - name: Probe Firebase Auth and Firestore without persistent test data
-        env:
-          FIREBASE_API_KEY: ${{ secrets.OLMAA_FIREBASE_WEB_API_KEY }}
         run: |
           set +e
+          FIREBASE_API_KEY=$(grep -o "apiKey:'[^']*'" js/firebase-live.js | head -1 | cut -d "'" -f2)
           if [ -z "$FIREBASE_API_KEY" ]; then
-            echo "FIREBASE_PROBE=SKIPPED_API_KEY_SECRET_NOT_SET"
+            echo "FIREBASE_PROBE=SKIPPED_API_KEY_NOT_FOUND_IN_CLIENT_CONFIG"
             exit 0
           fi
           FIRESTORE_CODE=$(curl -sS --max-time 20 -o /tmp/firestore-probe.json -w "%{http_code}" "https://firestore.googleapis.com/v1/projects/olmaa-community/databases/%28default%29/documents/scientists?pageSize=1&key=$FIREBASE_API_KEY")
