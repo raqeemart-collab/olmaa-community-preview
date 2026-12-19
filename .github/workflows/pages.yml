@@ -18,8 +18,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check Firebase client module
+        run: node --check js/firebase-live.js
       - name: Prepare client preview
         run: |
+          test -s assets/logo.avif
           mkdir -p dist/assets dist/js
           cp ./*.html dist/
           cp assets/styles.css assets/logo.avif dist/assets/
