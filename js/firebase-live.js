@@ -17,7 +17,7 @@ const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const msg=(el,text,bad=false)=>{if(el){el.textContent=text;el.dataset.state=bad?'error':'success';}};
-const page=document.body.dataset.page||'';
+const page=document.body.dataset.page||location.pathname.split('/').pop().replace(/\\.html?$/i,'')||'index';
 const collectionNames={scientists:'العلماء والمبدعون',articles:'المقالات العلمية',applications:'التطبيقات',initiatives:'المبادرات',events:'الفعاليات',partners:'شركاء المعرفة',socialAccounts:'حسابات التواصل',ads:'الإعلانات',supportRequests:'طلبات الدعم',visionContent:'الرؤية والرسالة',siteSettings:'إعدادات الموقع'};
 let currentUser=null;
 onAuthStateChanged(auth,user=>{currentUser=user;document.dispatchEvent(new CustomEvent('olmaa-auth',{detail:{user}}));});
@@ -64,7 +64,7 @@ bindForm($('#register-form'),async(fd,form)=>{
  try{
   await updateProfile(cred.user,{displayName:name});
   await setDoc(doc(db,'users',cred.user.uid),{displayName:name,role:'member',createdAt:serverTimestamp()});
- }catch(err){await signOut(auth);throw err;}
+ }catch(err){throw err;}
  form.reset();formMessage('register-form','تم إنشاء العضوية وحفظ ملفك في قاعدة البيانات.');
  setTimeout(()=>location.href='submit-article.html',700);
 });
@@ -91,15 +91,15 @@ bindForm($('#support-request-form'),async(fd,form)=>{
  await addDoc(collection(db,'supportRequests'),data);form.reset();formMessage('support-request-form','تم حفظ طلبكم في قاعدة البيانات بنجاح.');
 });
 
-if(page==='articles')renderList('articles-list','articles',x=>x.status==='published',x=>card(x.title,x.category,x.abstract||x.content?.slice(0,180)), 'لا توجد مقالات معتمدة منشورة حتى الآن.');
-if(page==='applications')renderList('applications-list','applications',x=>x.status==='published',x=>card(x.appName,x.category,x.description,[link('Android',x.androidUrl),link('iPhone',x.iosUrl),link('نسخة الويب',x.webUrl),link('معلومات التطبيق',x.websiteUrl)].filter(Boolean).join(' · ')),'لا توجد تطبيقات معتمدة منشورة حتى الآن.');
-if(page==='scientists')renderList('scientists-list','scientists',x=>x.status==='published',x=>card(x.name,x.specialty,x.bio,link('الملف أو الموقع',x.website)),'لا توجد ملفات علماء منشورة حتى الآن.');
+if(page==='articles')renderList('articles-list','articles',[where('status','==','published')],x=>card(x.title,x.category,x.abstract||x.content?.slice(0,180)), 'لا توجد مقالات معتمدة منشورة حتى الآن.');
+if(page==='applications')renderList('applications-list','applications',[where('status','==','published')],x=>card(x.appName,x.category,x.description,[link('Android',x.androidUrl),link('iPhone',x.iosUrl),link('نسخة الويب',x.webUrl),link('معلومات التطبيق',x.websiteUrl)].filter(Boolean).join(' · ')),'لا توجد تطبيقات معتمدة منشورة حتى الآن.');
+if(page==='scientists')renderList('scientists-list','scientists',[where('status','==','published')],x=>card(x.name,x.specialty,x.bio,link('الملف أو الموقع',x.website)),'لا توجد ملفات علماء منشورة حتى الآن.');
 if(page==='initiatives')renderList('initiatives-list','initiatives',null,x=>card(x.title,x.statusLabel,x.summary||x.description,link('المزيد',x.url)),'لا توجد مبادرات مضافة حتى الآن.');
 if(page==='events')renderList('events-list','events',null,x=>card(x.title,x.date||'فعالية',x.summary||x.description,link('رابط الفعالية',x.url)),'لا توجد فعاليات مضافة حتى الآن.');
 if(page==='partners')renderList('partners-list','partners',null,x=>card(x.name,x.level,x.description,link('موقع الشريك',x.website)),'لم تتم إضافة شركاء بعد.');
 if(page==='social-media'){
  const target=$('#social-accounts-list');
- if(target)(async()=>{try{let items=await docs('socialAccounts');items=items.filter(x=>x.status==='active');if(!items.some(x=>(x.platform||'').toLowerCase()==='x'))items.unshift({platform:'X',displayName:'علماء ومبدعون معاصرون',handle:'@olmaa1',url:'https://x.com/olmaa1?s=20',description:'الحساب الرسمي للمجتمع'});target.innerHTML=items.length?items.map(x=>card(x.displayName||x.platform,x.handle||x.platform,x.description,link('زيارة الحساب',x.url))).join(''):empty('لا توجد حسابات مضافة.');}catch(e){console.error(e);target.innerHTML=empty('تعذر تحميل حسابات التواصل من قاعدة البيانات.');}})();
+ if(target)(async()=>{try{let items=await docs('socialAccounts',[where('status','==','active')]);if(!items.some(x=>(x.platform||'').toLowerCase()==='x'))items.unshift({platform:'X',displayName:'علماء ومبدعون معاصرون',handle:'@olmaa1',url:'https://x.com/olmaa1?s=20',description:'الحساب الرسمي للمجتمع'});target.innerHTML=items.length?items.map(x=>card(x.displayName||x.platform,x.handle||x.platform,x.description,link('زيارة الحساب',x.url))).join(''):empty('لا توجد حسابات مضافة.');}catch(e){console.error(e);target.innerHTML=empty('تعذر تحميل حسابات التواصل من قاعدة البيانات.');}})();
 }
 if(page==='vision'){
  const target=$('#vision-live-content');
