@@ -17,7 +17,7 @@ const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const msg=(el,text,bad=false)=>{if(el){el.textContent=text;el.dataset.state=bad?'error':'success';}};
-const page=document.body.dataset.page||location.pathname.split('/').pop().replace(/\\.html?$/i,'')||'index';
+const page=document.body.dataset.page||location.pathname.split('/').pop().split('.')[0]||'index';
 const collectionNames={scientists:'العلماء والمبدعون',articles:'المقالات العلمية',applications:'التطبيقات',initiatives:'المبادرات',events:'الفعاليات',partners:'شركاء المعرفة',socialAccounts:'حسابات التواصل',ads:'الإعلانات',supportRequests:'طلبات الدعم',visionContent:'الرؤية والرسالة',siteSettings:'إعدادات الموقع'};
 let currentUser=null;
 onAuthStateChanged(auth,user=>{currentUser=user;document.dispatchEvent(new CustomEvent('olmaa-auth',{detail:{user}}));});
@@ -37,10 +37,10 @@ function link(label,url){
  return `<a class="text-link" target="_blank" rel="noopener noreferrer" href="${esc(url)}">${esc(label)} ↗</a>`;
 }
 function empty(text){return `<div class="empty">${esc(text)}</div>`;}
-async function renderList(targetId,name,filterFn,renderer,noRows){
+async function renderList(targetId,name,filters,renderer,noRows){
  const target=$('#'+targetId); if(!target)return;
  target.innerHTML=empty('جارٍ الاتصال بقاعدة البيانات…');
- try{let items=await docs(name);if(filterFn)items=items.filter(filterFn);target.innerHTML=items.length?items.map(renderer).join(''):empty(noRows||'لا يوجد محتوى منشور حتى الآن.');}
+ try{const items=await docs(name,filters||[]);target.innerHTML=items.length?items.map(renderer).join(''):empty(noRows||'لا يوجد محتوى منشور حتى الآن.');}
  catch(e){console.error('Firestore read failed:',name,e);target.innerHTML=empty('تعذر تحميل البيانات. تحقق من إعداد Firestore وقواعد الوصول.');}
 }
 function bindForm(form,handler){
