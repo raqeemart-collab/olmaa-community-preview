@@ -22,11 +22,11 @@ jobs:
         run: node --check js/firebase-live.js
       - name: Probe Firebase Auth and Firestore without persistent test data
         run: |
-          set +e
+          set -euo pipefail
           FIREBASE_API_KEY=$(grep -o "apiKey:'[^']*'" js/firebase-live.js | head -1 | cut -d "'" -f2)
           if [ -z "$FIREBASE_API_KEY" ]; then
             echo "FIREBASE_PROBE=SKIPPED_API_KEY_NOT_FOUND_IN_CLIENT_CONFIG"
-            exit 0
+            exit 1
           fi
           FIRESTORE_CODE=$(curl -sS --max-time 20 -o /tmp/firestore-probe.json -w "%{http_code}" "https://firestore.googleapis.com/v1/projects/olmaa-community/databases/%28default%29/documents/scientists?pageSize=1&key=$FIREBASE_API_KEY")
           echo "FIRESTORE_PUBLIC_READ_HTTP=$FIRESTORE_CODE"
@@ -52,6 +52,23 @@ jobs:
             head -c 300 /tmp/published-query.json || true
             echo
           fi
+          APP_PRIVATE_CODE=$(curl -sS --max-time 20 -o /tmp/private-apps-query.json -w "%{http_code}" "https://firestore.googleapis.com/v1/projects/olmaa-community/databases/%28default%29/documents/applications?pageSize=1&key=$FIREBASE_API_KEY")
+          APP_PUBLISHED_CODE=$(curl -sS --max-time 20 -o /tmp/published-apps-query.json -w "%{http_code}" -X POST "https://firestore.googleapis.com/v1/projects/olmaa-community/databases/%28default%29/documents:runQuery?key=$FIREBASE_API_KEY" -H "Content-Type: application/json" -d '{"structuredQuery":{"from":[{"collectionId":"applications"}],"where":{"fieldFilter":{"field":{"fieldPath":"status"},"op":"EQUAL","value":{"stringValue":"published"}}},"limit":1}}')
+          echo "APPLICATIONS_UNFILTERED_PUBLIC_READ_HTTP=$APP_PRIVATE_CODE"
+          echo "APPLICATIONS_PUBLISHED_ONLY_QUERY_HTTP=$APP_PUBLISHED_CODE"
+          if [ "$APP_PRIVATE_CODE" != "403" ] || [ "$APP_PUBLISHED_CODE" != "200" ]; then
+            echo "APPLICATION_PUBLIC_REVIEW_RULES=FAIL"
+            head -c 300 /tmp/private-apps-query.json || true
+            echo
+            head -c 300 /tmp/published-apps-query.json || true
+            echo
+            exit 1
+          fi
+          if [ "$FIRESTORE_CODE" != "200" ] || [ "$PRIVATE_CODE" != "403" ] || [ "$PUBLISHED_CODE" != "200" ]; then
+            echo "FIRESTORE_OR_ARTICLE_RULES=FAIL"
+            exit 1
+          fi
+          echo "FIRESTORE_AND_REVIEW_RULES=PASS"
           TEST_EMAIL="olmaa-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.com"
           TEST_PASSWORD="$(openssl rand -hex 16)"
           SIGNUP=$(curl -sS --max-time 25 -X POST "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$FIREBASE_API_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$TEST_EMAIL\",\"password\":\"$TEST_PASSWORD\",\"returnSecureToken\":true}")
@@ -63,10 +80,12 @@ jobs:
             else
               echo "AUTH_EMAIL_PASSWORD=PASS_BUT_TEMP_ACCOUNT_DELETE_FAILED"
               printf '%s' "$DELETE" | jq -c '.error' || true
+              exit 1
             fi
           else
             AUTH_ERROR=$(printf '%s' "$SIGNUP" | jq -r '.error.message // "UNKNOWN_ERROR"')
             echo "AUTH_EMAIL_PASSWORD=FAILED_$AUTH_ERROR"
+            exit 1
           fi
       - name: Prepare client preview
         run: |
