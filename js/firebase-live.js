@@ -18,6 +18,8 @@ const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const msg=(el,text,bad=false)=>{if(el){el.textContent=text;el.dataset.state=bad?'error':'success';}};
 const page=document.body.dataset.page||location.pathname.split('/').pop().split('.')[0]||'index';
+const publicFooter=document.querySelector('.footer .wrap');
+if(publicFooter&&!document.querySelector('.admin-entry')){const adminEntry=document.createElement('a');adminEntry.className='admin-entry';adminEntry.href='admin.html';adminEntry.textContent='إدارة المجتمع';adminEntry.setAttribute('aria-label','دخول إدارة المجتمع');publicFooter.append(adminEntry);}
 const collectionNames={scientists:'العلماء والمبدعون',articles:'المقالات العلمية',applications:'التطبيقات',initiatives:'المبادرات',events:'الفعاليات',partners:'شركاء المعرفة',socialAccounts:'حسابات التواصل',ads:'الإعلانات',supportRequests:'طلبات الدعم',visionContent:'الرؤية والرسالة',siteSettings:'إعدادات الموقع'};
 let currentUser=null;
 onAuthStateChanged(auth,user=>{currentUser=user;document.dispatchEvent(new CustomEvent('olmaa-auth',{detail:{user}}));});
