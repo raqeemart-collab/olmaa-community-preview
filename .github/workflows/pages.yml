@@ -108,3 +108,15 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Smoke test published preview pages and Firebase module
+        run: |
+          set -euo pipefail
+          BASE="https://raqeemart-collab.github.io/olmaa-community-preview"
+          curl -fsS --retry 6 --retry-delay 4 "$BASE/" -o /tmp/olmaa-home.html
+          curl -fsS --retry 6 --retry-delay 4 "$BASE/login.html" -o /tmp/olmaa-login.html
+          curl -fsS --retry 6 --retry-delay 4 "$BASE/js/firebase-live.js" -o /tmp/olmaa-firebase.js
+          grep -q "firebase-live.js" /tmp/olmaa-login.html
+          grep -q "createUserWithEmailAndPassword" /tmp/olmaa-firebase.js
+          echo "PREVIEW_HTTP_SMOKE_TEST=PASS"
+          echo "MEMBERSHIP_PAGE=PASS"
+          echo "FIREBASE_MODULE_PUBLICLY_SERVED=PASS"
