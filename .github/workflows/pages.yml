@@ -37,6 +37,21 @@ jobs:
             head -c 400 /tmp/firestore-probe.json || true
             echo
           fi
+          PRIVATE_CODE=$(curl -sS --max-time 20 -o /tmp/private-query.json -w "%{http_code}" "https://firestore.googleapis.com/v1/projects/olmaa-community/databases/%28default%29/documents/articles?pageSize=1&key=$FIREBASE_API_KEY")
+          echo "ARTICLES_UNFILTERED_PUBLIC_READ_HTTP=$PRIVATE_CODE"
+          PUBLISHED_CODE=$(curl -sS --max-time 20 -o /tmp/published-query.json -w "%{http_code}" -X POST "https://firestore.googleapis.com/v1/projects/olmaa-community/databases/%28default%29/documents:runQuery?key=$FIREBASE_API_KEY" -H "Content-Type: application/json" -d '{"structuredQuery":{"from":[{"collectionId":"articles"}],"where":{"fieldFilter":{"field":{"fieldPath":"status"},"op":"EQUAL","value":{"stringValue":"published"}}},"limit":1}}')
+          echo "ARTICLES_PUBLISHED_ONLY_QUERY_HTTP=$PUBLISHED_CODE"
+          if [ "$PRIVATE_CODE" = "403" ] && [ "$PUBLISHED_CODE" = "200" ]; then
+            echo "ARTICLE_PUBLIC_REVIEW_RULES=PASS"
+          elif [ "$PRIVATE_CODE" = "200" ]; then
+            echo "ARTICLE_PUBLIC_REVIEW_RULES=FAIL_UNFILTERED_PUBLIC_READ_ALLOWED"
+          else
+            echo "ARTICLE_PUBLIC_REVIEW_RULES=NOT_CONFIRMED"
+            head -c 300 /tmp/private-query.json || true
+            echo
+            head -c 300 /tmp/published-query.json || true
+            echo
+          fi
           TEST_EMAIL="olmaa-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.com"
           TEST_PASSWORD="$(openssl rand -hex 16)"
           SIGNUP=$(curl -sS --max-time 25 -X POST "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$FIREBASE_API_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$TEST_EMAIL\",\"password\":\"$TEST_PASSWORD\",\"returnSecureToken\":true}")
