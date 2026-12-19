@@ -23,3 +23,5 @@
 #admin-stage #admin-records .admin-nav:hover{background:rgba(213,173,98,.12);color:var(--gold2)}
 #admin-stage #admin-records .admin-nav small{display:block;color:#9fb0bf;font-size:10px;margin-top:3px}
 #admin-stage .panel{min-width:0}
+
+.admin-entry{display:inline-block;margin:12px 20px 0 auto;padding:3px 8px;font-size:10px;line-height:1.5;color:rgba(213,173,98,.42);border:1px solid rgba(213,173,98,.12);border-radius:5px;opacity:.7;transition:opacity .2s,color .2s}.admin-entry:hover{opacity:1;color:var(--gold2)}
