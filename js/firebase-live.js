@@ -47,6 +47,8 @@ function bindForm(form,handler){
  form?.addEventListener('submit',async e=>{e.preventDefault();const button=$('button[type="submit"]',form);if(button)button.disabled=true;try{await handler(new FormData(form),form);}catch(err){console.error(err);const feedback=$('[data-feedback]',form)||$('#form-feedback');msg(feedback,friendlyError(err),true);}finally{if(button)button.disabled=false;}});
 }
 function friendlyError(err){
+ if(err?.message==='password-mismatch')return 'كلمتا المرور غير متطابقتين.';
+ if(err?.message==='يجب تسجيل الدخول أولًا.')return 'سجّل الدخول أولًا ثم أرسل المشاركة.';
  const code=err?.code||'';
  if(code.includes('auth/email-already-in-use'))return 'هذا البريد مسجل مسبقًا. استخدم تسجيل الدخول.';
  if(code.includes('auth/weak-password'))return 'كلمة المرور ضعيفة؛ استخدم 8 أحرف على الأقل.';
@@ -58,8 +60,9 @@ function friendlyError(err){
 }
 function formMessage(formId,text,bad=false){const f=$('#'+formId);msg(f?.querySelector('[data-feedback]'),text,bad);}
 bindForm($('#register-form'),async(fd,form)=>{
- const name=String(fd.get('displayName')||'').trim(),email=String(fd.get('email')||'').trim(),password=String(fd.get('password')||'');
+ const name=String(fd.get('displayName')||'').trim(),email=String(fd.get('email')||'').trim(),password=String(fd.get('password')||''),confirm=String(fd.get('confirmPassword')||'');
  if(password.length<8)throw new Error('auth/weak-password');
+ if(password!==confirm)throw new Error('password-mismatch');
  const cred=await createUserWithEmailAndPassword(auth,email,password);
  try{
   await updateProfile(cred.user,{displayName:name});
@@ -69,7 +72,9 @@ bindForm($('#register-form'),async(fd,form)=>{
  setTimeout(()=>location.href='submit-article.html',700);
 });
 bindForm($('#login-form'),async(fd,form)=>{
- await signInWithEmailAndPassword(auth,String(fd.get('email')||'').trim(),String(fd.get('password')||''));
+ const credential=await signInWithEmailAndPassword(auth,String(fd.get('email')||'').trim(),String(fd.get('password')||''));
+ const profile=await getDoc(doc(db,'users',credential.user.uid));
+ if(!profile.exists())await setDoc(doc(db,'users',credential.user.uid),{displayName:credential.user.displayName||credential.user.email.split('@')[0],role:'member',createdAt:serverTimestamp()});
  form.reset();formMessage('login-form','تم تسجيل الدخول بنجاح.');
  const next=new URLSearchParams(location.search).get('next');
  setTimeout(()=>location.href=next&&/^(submit-article|submit-app)\.html$/.test(next)?next:'articles.html',400);
