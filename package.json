@@ -1,0 +1,13 @@
+{
+  "name": "olmaa-community-preview",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node --check js/firebase-live.js",
+    "deploy:firebase": "firebase deploy --only hosting,firestore:rules --project olmaa-community"
+  },
+  "devDependencies": {
+    "firebase-tools": "^15.40.0"
+  }
+}
