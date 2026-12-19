@@ -20,6 +20,40 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check Firebase client module
         run: node --check js/firebase-live.js
+      - name: Probe Firebase Auth and Firestore without persistent test data
+        env:
+          FIREBASE_API_KEY: ${{ secrets.OLMAA_FIREBASE_WEB_API_KEY }}
+        run: |
+          set +e
+          if [ -z "$FIREBASE_API_KEY" ]; then
+            echo "FIREBASE_PROBE=SKIPPED_API_KEY_SECRET_NOT_SET"
+            exit 0
+          fi
+          FIRESTORE_CODE=$(curl -sS --max-time 20 -o /tmp/firestore-probe.json -w "%{http_code}" "https://firestore.googleapis.com/v1/projects/olmaa-community/databases/%28default%29/documents/scientists?pageSize=1&key=$FIREBASE_API_KEY")
+          echo "FIRESTORE_PUBLIC_READ_HTTP=$FIRESTORE_CODE"
+          if [ "$FIRESTORE_CODE" = "200" ]; then
+            echo "FIRESTORE_STATUS=AVAILABLE"
+          else
+            echo "FIRESTORE_STATUS=NOT_READY_OR_RULES_BLOCKED"
+            head -c 400 /tmp/firestore-probe.json || true
+            echo
+          fi
+          TEST_EMAIL="olmaa-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.com"
+          TEST_PASSWORD="$(openssl rand -hex 16)"
+          SIGNUP=$(curl -sS --max-time 25 -X POST "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$FIREBASE_API_KEY" -H "Content-Type: application/json" -d "{\"email\":\"$TEST_EMAIL\",\"password\":\"$TEST_PASSWORD\",\"returnSecureToken\":true}")
+          ID_TOKEN=$(printf '%s' "$SIGNUP" | jq -r '.idToken // empty')
+          if [ -n "$ID_TOKEN" ]; then
+            DELETE=$(curl -sS --max-time 25 -X POST "https://identitytoolkit.googleapis.com/v1/accounts:delete?key=$FIREBASE_API_KEY" -H "Content-Type: application/json" -d "{\"idToken\":\"$ID_TOKEN\"}")
+            if [ -z "$DELETE" ] || ! printf '%s' "$DELETE" | jq -e '.error' >/dev/null 2>&1; then
+              echo "AUTH_EMAIL_PASSWORD=PASS_TEMP_ACCOUNT_DELETED"
+            else
+              echo "AUTH_EMAIL_PASSWORD=PASS_BUT_TEMP_ACCOUNT_DELETE_FAILED"
+              printf '%s' "$DELETE" | jq -c '.error' || true
+            fi
+          else
+            AUTH_ERROR=$(printf '%s' "$SIGNUP" | jq -r '.error.message // "UNKNOWN_ERROR"')
+            echo "AUTH_EMAIL_PASSWORD=FAILED_$AUTH_ERROR"
+          fi
       - name: Prepare client preview
         run: |
           test -s assets/logo.avif
