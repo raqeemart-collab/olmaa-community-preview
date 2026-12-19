@@ -1,0 +1,11 @@
+{
+  "hosting": {
+    "public": ".",
+    "ignore": ["firebase.json", "firestore.rules", ".firebaserc", "README.md", "package.json", "node_modules", ".github/**", ".git/**"],
+    "cleanUrls": true,
+    "headers": [
+      { "source": "**/*.@(js|css)", "headers": [{ "key": "Cache-Control", "value": "public,max-age=300" }] }
+    ]
+  },
+  "firestore": { "rules": "firestore.rules" }
+}
