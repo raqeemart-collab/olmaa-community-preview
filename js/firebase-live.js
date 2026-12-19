@@ -97,7 +97,23 @@ bindForm($('#support-request-form'),async(fd,form)=>{
 });
 
 if(page==='articles')renderList('articles-list','articles',[where('status','==','published')],x=>card(x.title,x.category,x.abstract||x.content?.slice(0,180)), 'لا توجد مقالات معتمدة منشورة حتى الآن.');
-if(page==='applications')renderList('applications-list','applications',[where('status','==','published')],x=>card(x.appName,x.category,x.description,[link('Android',x.androidUrl),link('iPhone',x.iosUrl),link('نسخة الويب',x.webUrl),link('معلومات التطبيق',x.websiteUrl)].filter(Boolean).join(' · ')),'لا توجد تطبيقات معتمدة منشورة حتى الآن.');
+if(page==='applications'){
+ renderList('applications-list','applications',[where('status','==','published')],x=>card(x.appName,x.category,x.description,[link('Android',x.androidUrl),link('iPhone',x.iosUrl),link('نسخة الويب',x.webUrl),link('معلومات التطبيق',x.websiteUrl)].filter(Boolean).join(' · ')),'لا توجد تطبيقات معتمدة منشورة حتى الآن.');
+ (async()=>{
+  const pairs=[['ramadanAndroidUrl','ramadan-android-link','ramadan-android-status','تنزيل Android'],['ramadanIOSUrl','ramadan-ios-link','ramadan-ios-status','فتح iPhone'],['ramadanWebUrl','ramadan-web-link','ramadan-web-status','فتح الإمساكية']];
+  try{
+   const snap=await getDoc(doc(db,'siteSettings','main'));
+   if(!snap.exists())return;
+   const data=snap.data();
+   for(const [field,linkId,statusId,label] of pairs){
+    const url=data[field],a=$('#'+linkId),status=$('#'+statusId);
+    if(!a||!url)continue;
+    try{const parsed=new URL(url);if(!['http:','https:'].includes(parsed.protocol))continue;a.href=parsed.href;a.textContent=label;a.hidden=false;if(status)status.textContent='الرابط متاح';}
+    catch(e){console.warn('Invalid Ramadan app URL',field);}
+   }
+  }catch(e){console.error('Ramadan application settings read failed',e);}
+ })();
+}
 if(page==='scientists')renderList('scientists-list','scientists',[where('status','==','published')],x=>card(x.name,x.specialty,x.bio,link('الملف أو الموقع',x.website)),'لا توجد ملفات علماء منشورة حتى الآن.');
 if(page==='initiatives')renderList('initiatives-list','initiatives',null,x=>card(x.title,x.statusLabel,x.summary||x.description,link('المزيد',x.url)),'لا توجد مبادرات مضافة حتى الآن.');
 if(page==='events')renderList('events-list','events',null,x=>card(x.title,x.date||'فعالية',x.summary||x.description,link('رابط الفعالية',x.url)),'لا توجد فعاليات مضافة حتى الآن.');
